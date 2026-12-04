@@ -1,3 +1,4 @@
+import axios, { type AxiosResponse } from 'axios'
 import { z, type ZodType } from 'zod'
 
 export type Role = 'CUSTOMER' | 'ADVISOR'
@@ -136,19 +137,18 @@ export class ApiError extends Error {
 let onUnauthorized: () => void = () => {}
 export const setUnauthorizedHandler = (fn: () => void) => (onUnauthorized = fn)
 
+// los errores HTTP se manejan abajo para convertirlos en ApiError con los campos de la API
+const http = axios.create({ baseURL: '/api', validateStatus: () => true })
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response
+  let res: AxiosResponse
   try {
-    res = await fetch(`/api${path}`, {
-      method,
-      headers: body !== undefined ? { 'content-type': 'application/json' } : {},
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    })
+    res = await http.request({ method, url: path, data: body })
   } catch {
     throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.')
   }
-  const data = res.status === 204 ? {} : await res.json().catch(() => ({}))
-  if (!res.ok) {
+  const data = res.data && typeof res.data === 'object' ? res.data : {}
+  if (res.status >= 400) {
     if (res.status === 401 && path !== '/auth/login') onUnauthorized()
     throw new ApiError(res.status, data.error ?? 'ERROR', data.message ?? 'Ocurrió un error inesperado', data.fields ?? {})
   }
