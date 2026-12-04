@@ -1,4 +1,5 @@
 import type { AppointmentStatus, EventType, Prisma, PrismaClient, Role } from '@prisma/client'
+import axios, { type AxiosResponse } from 'axios'
 import { DateTime } from 'luxon'
 import { z } from 'zod'
 import { type Config, type Tx, TX_OPTIONS, advisoryLocks, createPrisma } from './config'
@@ -251,24 +252,22 @@ export class HttpWorkshopGateway implements WorkshopGateway {
   constructor(private readonly config: Pick<Config, 'workshopUrl' | 'workshopTimeoutMs'>) {}
 
   async upsertOrder(ref: string, payload: WorkshopOrderPayload): Promise<{ orderRef: string }> {
-    let res: Response
+    let res: AxiosResponse
     try {
-      res = await fetch(`${this.config.workshopUrl}/orders/${encodeURIComponent(ref)}`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(this.config.workshopTimeoutMs),
+      res = await axios.put(`${this.config.workshopUrl}/orders/${encodeURIComponent(ref)}`, payload, {
+        timeout: this.config.workshopTimeoutMs,
+        validateStatus: () => true,
       })
     } catch (err) {
-      const timeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')
+      const timeout = axios.isAxiosError(err) && (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT')
       throw new WorkshopError(timeout ? `Timeout (${this.config.workshopTimeoutMs} ms) esperando al taller` : `Sin conexión con el taller`, true)
     }
-    if (!res.ok) {
+    if (res.status >= 400) {
       const retriable = res.status >= 500 || res.status === 429 || res.status === 408
       throw new WorkshopError(`El taller respondió HTTP ${res.status}`, retriable)
     }
     // respuesta externa, se valida
-    const parsed = workshopResponse.safeParse(await res.json().catch(() => null))
+    const parsed = workshopResponse.safeParse(res.data)
     if (!parsed.success) throw new WorkshopError('Respuesta inválida del taller', true)
     return { orderRef: parsed.data.orderRef }
   }
