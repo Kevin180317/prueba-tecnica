@@ -1,0 +1,15 @@
+node_modules
+dist
+.env
+*.log
+coverage
+*.tsbuildinfo
+.next/
+next-env.d.ts
+
+# notas personales: solo el README va al repo
+*.md
+!/README.md
+*.docx
+ENTREGA-correo.txt
+.claude/

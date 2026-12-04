@@ -1,0 +1,190 @@
+// los índices parciales y los CHECK están en la migración 0002
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"  // sin motor Rust, usa el adaptador pg
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADVISOR
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum EventType {
+  CREATED
+  CONFIRMED
+  RESCHEDULED
+  CANCELLED
+  WORKSHOP_SYNCED
+  WORKSHOP_FAILED
+}
+
+// outbox sobre la propia fila
+enum WorkshopSync {
+  NOT_REQUIRED
+  PENDING
+  SYNCED
+  FAILED
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  CANCELLED
+  FAILED
+}
+
+model Agency {
+  id           String           @id @default(uuid())
+  name         String
+  address      String
+  timezone     String  // IANA
+  slotMinutes  Int              @default(60)
+  schedules    AgencySchedule[]
+  users        User[]
+  appointments Appointment[]
+}
+
+model AgencySchedule {
+  id       String @id @default(uuid())
+  agencyId String
+  agency   Agency @relation(fields: [agencyId], references: [id])
+  weekday  Int
+  opensAt  String // "HH:mm" en la zona de la agencia
+  closesAt String
+  capacity Int // citas simultáneas por franja
+
+  @@unique([agencyId, weekday])
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         Role
+  agencyId     String? // solo asesores
+  agency       Agency?       @relation(fields: [agencyId], references: [id])
+  vehicles     Vehicle[]
+  appointments Appointment[]
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+}
+
+model Vehicle {
+  id           String        @id @default(uuid())
+  ownerId      String
+  owner        User          @relation(fields: [ownerId], references: [id])
+  vin          String?       @unique
+  plates       String?       @unique
+  make         String
+  model        String
+  year         Int?
+  appointments Appointment[]
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+}
+
+model Service {
+  id           String        @id @default(uuid())
+  name         String        @unique
+  description  String?
+  active       Boolean       @default(true)
+  appointments Appointment[]
+}
+
+model Appointment {
+  id         String            @id @default(uuid())
+  agencyId   String
+  agency     Agency            @relation(fields: [agencyId], references: [id])
+  customerId String
+  customer   User              @relation(fields: [customerId], references: [id])
+  vehicleId  String
+  vehicle    Vehicle           @relation(fields: [vehicleId], references: [id])
+  serviceId  String
+  service    Service           @relation(fields: [serviceId], references: [id])
+  startsAt   DateTime          @db.Timestamptz(3) // inicio de la franja (UTC)
+  status     AppointmentStatus @default(PENDING)
+  notes      String?
+
+  // Sincronización con el sistema de taller
+  workshopStatus        WorkshopSync @default(NOT_REQUIRED)
+  workshopRef           String?
+  workshopAttempts      Int          @default(0)
+  workshopNextAttemptAt DateTime?    @db.Timestamptz(3)
+  workshopLastError     String?
+  workshopSyncedAt      DateTime?    @db.Timestamptz(3)
+  syncVersion           Int          @default(0) // se incrementa con cada cambio que debe llegar al taller
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  events    AppointmentEvent[]
+  reminders Reminder[]
+
+  @@index([agencyId, startsAt])
+  @@index([customerId])
+  @@index([vehicleId])
+  @@index([workshopStatus, workshopNextAttemptAt])
+}
+
+// solo inserts
+model AppointmentEvent {
+  id            String             @id @default(uuid())
+  appointmentId String
+  appointment   Appointment        @relation(fields: [appointmentId], references: [id])
+  type          EventType
+  actorId       String?  // sin FK: el historial no depende de los usuarios
+  actorName     String
+  actorRole     Role?
+  fromStatus    AppointmentStatus?
+  toStatus      AppointmentStatus?
+  fromStartsAt  DateTime?          @db.Timestamptz(3)
+  toStartsAt    DateTime?          @db.Timestamptz(3)
+  note          String?
+  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@index([appointmentId, createdAt])
+}
+
+// la toma el worker con FOR UPDATE SKIP LOCKED
+model Reminder {
+  id            String         @id @default(uuid())
+  appointmentId String
+  appointment   Appointment    @relation(fields: [appointmentId], references: [id])
+  forStartsAt   DateTime       @db.Timestamptz(3) // la hora de la cita para la que se programó
+  status        ReminderStatus @default(PENDING)
+  attempts      Int            @default(0)
+  nextAttemptAt DateTime       @db.Timestamptz(3)
+  lastError     String?
+  sentAt        DateTime?      @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  logs          NotificationLog[]
+
+  @@index([status, nextAttemptAt])
+  @@index([appointmentId])
+}
+
+// WhatsApp simulado
+model NotificationLog {
+  id            String   @id @default(uuid())
+  reminderId    String
+  reminder      Reminder @relation(fields: [reminderId], references: [id])
+  appointmentId String
+  channel       String
+  recipient     String
+  body          String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([appointmentId])
+}
