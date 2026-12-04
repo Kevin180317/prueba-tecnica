@@ -1,5 +1,6 @@
 'use client'
 
+import { Blobatar } from '@blobatar/react'
 import { useRouter } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import type { IconType } from 'react-icons'
@@ -225,7 +226,10 @@ export function Login() {
               ['Asesores', FiBriefcase, DEMO.asesores],
             ] as const).map(([group, Icon, list]) => (
               <div key={group} className="mb-3">
-                <p className="mb-1.5 text-[0.8rem] font-semibold tracking-wide text-ink-soft uppercase">{group}</p>
+                <p className="mb-1.5 flex items-center gap-1.5 text-[0.8rem] font-semibold tracking-wide text-ink-soft uppercase">
+                  <Icon aria-hidden />
+                  {group}
+                </p>
                 <ul className="grid gap-1.5">
                   {list.map((d) => (
                     <li key={d.email}>
@@ -235,9 +239,13 @@ export function Login() {
                         disabled={!!busy}
                         className="group flex w-full cursor-pointer items-center gap-3 rounded-lg border border-line bg-white px-3 py-2 text-left hover:border-brand disabled:cursor-not-allowed disabled:opacity-60 motion-safe:transition-colors"
                       >
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-floor text-ink-soft group-hover:bg-brand group-hover:text-white">
-                          {busy === d.email ? <FiLoader aria-hidden className="animate-spin" /> : <Icon aria-hidden />}
-                        </span>
+                        {busy === d.email ? (
+                          <span className="grid size-8 shrink-0 place-items-center text-ink-soft">
+                            <FiLoader aria-hidden className="animate-spin" />
+                          </span>
+                        ) : (
+                          <Blobatar name={d.email} size={32} animate="hover" className="shrink-0" />
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className="block font-semibold">{d.name}</span>
                           <span className="block truncate text-[0.85rem] text-ink-soft">{d.detail}</span>

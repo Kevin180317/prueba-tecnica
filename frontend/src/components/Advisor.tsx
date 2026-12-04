@@ -1,5 +1,6 @@
 'use client'
 
+import { Blobatar } from '@blobatar/react'
 import { FaWhatsapp } from 'react-icons/fa'
 import { FiBell, FiCalendar, FiCheck, FiClock, FiPhone, FiRefreshCw, FiRepeat, FiRotateCcw, FiX } from 'react-icons/fi'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -112,7 +113,10 @@ export function Advisor() {
                     >
                       <span className="text-[1.1rem] font-bold tabular-nums">{fmtTime(a.startsAt, tz)}</span>
                       <span className="grid min-w-0 gap-[0.1rem]">
-                        <strong>{a.customer?.name}</strong>
+                        <strong className="flex items-center gap-2">
+                          <Blobatar name={a.customer?.email ?? a.id} size={24} />
+                          {a.customer?.name}
+                        </strong>
                         <span className="text-[0.9rem] text-ink-soft">{a.service.name} · {vehicleLabel(a.vehicle)} · <span className="font-mono">{vehicleId(a.vehicle)}</span></span>
                       </span>
                       <span className="col-start-2 flex flex-wrap justify-start gap-[0.4rem] wide:col-start-auto wide:justify-end">
@@ -169,7 +173,10 @@ function Detail({ id, agencyId, tz, onClose, onChanged }: { id: string; agencyId
   return (
     <aside className={detailBox} aria-label="Detalle de la cita">
       <div className="flex items-start justify-between gap-4">
-        <h2>{a.customer?.name}</h2>
+        <h2 className="flex items-center gap-3">
+          <Blobatar name={a.customer?.email ?? a.id} size={40} />
+          {a.customer?.name}
+        </h2>
         <LinkButton icon={FiX} onClick={onClose}>Cerrar</LinkButton>
       </div>
       <p className="text-[1.05rem] first-letter:uppercase">

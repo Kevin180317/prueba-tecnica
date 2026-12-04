@@ -11,9 +11,10 @@ import {
   useEffect,
 } from 'react'
 import type { IconType } from 'react-icons'
-import { FiAlertCircle, FiCheckCircle, FiEye, FiEyeOff, FiX, FiLogOut, FiMapPin, FiUser } from 'react-icons/fi'
+import { FiAlertCircle, FiCheckCircle, FiEye, FiEyeOff, FiX, FiLogOut, FiMapPin } from 'react-icons/fi'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { Blobatar } from '@blobatar/react'
 import {
   type AppEvent,
   type Appointment,
@@ -322,7 +323,10 @@ export function AppHeader() {
         </Link>
         <span className="flex flex-wrap items-center gap-4 text-[0.92rem]">
           {me.role === 'ADVISOR' && me.agency ? <WithIcon icon={FiMapPin} className="font-semibold">{me.agency.name}</WithIcon> : null}
-          <WithIcon icon={FiUser}>{me.name}</WithIcon>
+          <span className="flex items-center gap-2">
+            <Blobatar name={me.email} size={28} />
+            {me.name}
+          </span>
           <LinkButton light icon={FiLogOut} onClick={() => void signOut()}>
             Cerrar sesión
           </LinkButton>

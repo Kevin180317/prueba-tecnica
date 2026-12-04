@@ -1,5 +1,6 @@
 import '@fontsource-variable/bricolage-grotesque'
 import '@fontsource/ibm-plex-mono/400.css'
+import 'blobatar/motion.css'
 import './globals.css'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
