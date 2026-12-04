@@ -1,0 +1,63 @@
+@import 'tailwindcss';
+
+@theme {
+  /* colores de Toyota */
+  --color-floor: #f2f2f2; /* fondo general */
+  --color-panel: #fafafa; /* tarjetas */
+  --color-ink: #1a1a1a; /* texto y superficies oscuras */
+  --color-ink-soft: #58595b; /* texto secundario */
+  --color-line: #d8d8d8; /* bordes */
+  --color-brand: #eb0a1e; /* rojo Toyota: acción principal */
+  --color-brand-dark: #c00a18;
+  --color-ok: #0b6b57;
+  --color-ok-bg: #d5ece5;
+  --color-wait: #8a5a00;
+  --color-wait-bg: #f6e6bd;
+  --color-bad: #8e1b13; /* rojo oscuro: acciones destructivas (distinto del rojo de marca) */
+  --color-bad-bg: #f6dcd9;
+
+  --font-sans: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --breakpoint-wide: 900px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-floor font-sans text-base leading-[1.45] text-ink;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply mb-[0.6rem] leading-[1.15] font-bold tracking-[-0.01em];
+  }
+  h1 {
+    @apply text-[1.7rem];
+  }
+  h2 {
+    @apply text-[1.2rem];
+  }
+  h3 {
+    @apply mt-[1.6rem] text-base;
+  }
+  p {
+    @apply mb-[0.6rem];
+  }
+  code {
+    @apply font-mono text-[0.9em];
+  }
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-brand;
+  }
+  label {
+    @apply mb-[0.8rem] grid gap-[0.3rem] text-[0.9rem] font-semibold;
+  }
+  input,
+  select,
+  textarea {
+    @apply min-h-[2.6rem] w-full rounded border-[1.5px] border-line bg-white px-[0.65rem] py-[0.55rem] font-normal text-ink hover:border-ink-soft aria-invalid:border-bad;
+  }
+}
