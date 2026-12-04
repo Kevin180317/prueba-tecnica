@@ -1,0 +1,86 @@
+# Levanta todo con:  docker compose up --build
+#   Web (Next.js, cliente y asesor):  http://localhost:8080
+#   API:                     http://localhost:3000/api/health
+#   Taller simulado:         http://localhost:4100/chaos   (ajusta la tasa de fallas con POST)
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://citas:citas@db:5432/citas
+  JWT_SECRET: demo-secret-cambiar-en-produccion
+  COOKIE_SECURE: "false"  # local va por http
+  WORKSHOP_URL: http://workshop:4100
+  WORKSHOP_TIMEOUT_MS: "3000"
+  WORKSHOP_BACKOFF_BASE_MS: "3000"  # corto para la demo
+  REMINDER_LEAD_MINUTES: "1440"
+  REMINDER_FAIL_RATE: "0.15"
+  WORKER_TICK_MS: "2000"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: citas
+      POSTGRES_PASSWORD: citas
+      POSTGRES_DB: citas
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U citas -d citas"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  workshop:
+    build: { context: ./backend, target: runtime }
+    command: ["node", "dist/server.js", "workshop"]
+    environment:
+      PORT: "4100"
+      SIM_FAIL_RATE: "0.3" # 30 % responde 503
+      SIM_SLOW_RATE: "0.2" # 20 % aplica la orden pero tarda 6 s (la API corta a los 3 s)
+      SIM_SLOW_MS: "6000"
+    ports: ["4100:4100"]
+
+  api:
+    build: { context: ./backend, target: runtime }
+    command: ["sh", "-c", "bun x prisma migrate deploy && node dist/seed.js && node dist/server.js"]
+    environment:
+      <<: *backend-env
+      PORT: "3000"
+    depends_on:
+      db: { condition: service_healthy }
+      workshop: { condition: service_started }
+    ports: ["3000:3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  worker:
+    build: { context: ./backend, target: runtime }
+    command: ["node", "dist/server.js", "worker"]
+    environment: *backend-env
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args: { API_URL: http://api:3000 }
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ["8080:3000"]
+
+  # docker compose --profile test run --rm test
+  test:
+    profiles: ["test"]
+    build: { context: ./backend, target: test }
+    environment:
+      TEST_DATABASE_URL: postgresql://citas:citas@db:5432/citas_test
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:
