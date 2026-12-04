@@ -8,7 +8,7 @@ Primera versión funcional para que los clientes de un grupo automotriz agenden 
 - **Recordatorio simulado** mediante una cola en base de datos y un worker; queda registrado el "envío".
 - **Sistema de taller simulado** que a veces tarda o falla; la app lo tolera con timeouts, reintentos y sin bloquear al usuario.
 
-**Stack:** TypeScript, Node 22 + Express 5, PostgreSQL 16, Prisma 6, Next.js 15 (React 19) + Tailwind CSS 4 + react-icons.
+**Stack:** TypeScript, Node 22 + Express 5, PostgreSQL 16, Prisma 6, zod, axios, Next.js 15 (React 19) + Tailwind CSS 4 + react-icons; bun como gestor de paquetes.
 
 ---
 
